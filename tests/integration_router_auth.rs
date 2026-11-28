@@ -45,8 +45,7 @@ fn set_test_env() {
     }
 }
 
-// NOTE: all four assertions live in a single test function (rather than four
-// separate `#[tokio::test]`s) because `get_router()` calls
+// NOTE: these assertions live in one test because the router constructor calls
 // `PrometheusMetricLayer::pair()`, which registers a *process-wide* global
 // metrics recorder exactly once; calling `get_router()` more than once per
 // process panics with "Failed to set global recorder". `Router` is `Clone`,
@@ -129,6 +128,28 @@ async fn router_auth_policy(pool: sqlx::PgPool) {
         StatusCode::UNAUTHORIZED,
         "expected /metrics without auth to be rejected"
     );
+
+    // An authenticated scrape still exposes the request counter and route labels.
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .uri("/metrics")
+                .header(header::AUTHORIZATION, TEST_API_KEY)
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = axum::body::to_bytes(response.into_body(), 64 * 1024)
+        .await
+        .unwrap();
+    let metrics = std::str::from_utf8(&body).unwrap();
+    assert!(metrics.lines().any(|line| {
+        line.starts_with("axum_http_requests_total{")
+            && line.contains("endpoint=\"/api/v1/books/base\"")
+    }));
 
     // `/health` with no `Authorization` header -> 200 (must not require auth).
     let response = app
