@@ -47,11 +47,7 @@ async fn get_translated_books_returns_404_for_missing_translator(pool: PgPool) {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn get_translated_books_returns_translator_and_books(pool: PgPool) {
-    sqlx::query!("INSERT INTO sources (id, name) VALUES (1, 'test-source')")
-        .execute(&pool)
-        .await
-        .unwrap();
-
+    // The Flibusta source is the first source seeded in this fresh database.
     let author_id: i32 = sqlx::query_scalar!(
         r#"
         INSERT INTO authors (source, remote_id, first_name, last_name, middle_name)

@@ -32,11 +32,7 @@ async fn app(pool: PgPool) -> Router {
 
 #[sqlx::test(migrations = "./migrations")]
 async fn get_book_returns_200_with_empty_string_for_null_middle_name(pool: PgPool) {
-    sqlx::query!("INSERT INTO sources (id, name) VALUES (1, 'test-source')")
-        .execute(&pool)
-        .await
-        .unwrap();
-
+    // The Flibusta source is the first source seeded in this fresh database.
     let author_id: i32 = sqlx::query_scalar!(
         r#"
         INSERT INTO authors (source, remote_id, first_name, last_name, middle_name)

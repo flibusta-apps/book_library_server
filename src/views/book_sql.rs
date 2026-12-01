@@ -131,6 +131,7 @@ pub async fn random_book_candidate(
     pool: &sqlx::PgPool,
     id: i32,
     allowed_langs: &[String],
+    genre: Option<i32>,
 ) -> Result<Option<crate::serializers::book::DetailBook>, sqlx::Error> {
     sqlx::query_as(
         r#"
@@ -166,10 +167,14 @@ pub async fn random_book_candidate(
             (SELECT ROW(s.id, s.name)::source_type FROM sources s WHERE s.id = b.source) AS source
         FROM books b
         WHERE b.id = $1 AND NOT b.is_deleted AND b.lang = ANY($2)
+            AND ($3::integer IS NULL OR EXISTS (
+                SELECT 1 FROM book_genres bg WHERE bg.book = b.id AND bg.genre = $3
+            ))
         "#,
     )
     .bind(id)
     .bind(allowed_langs)
+    .bind(genre)
     .fetch_optional(pool)
     .await
 }
