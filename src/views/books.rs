@@ -200,8 +200,13 @@ pub async fn get_random_book(
         };
 
         let book_id = get_random_item::<BookMeili>(books_index, filter).await?;
-        if let Some(book) =
-            random_book_candidate(&db.0, book_id, &book_filter.allowed_langs).await?
+        if let Some(book) = random_book_candidate(
+            &db.0,
+            book_id,
+            &book_filter.allowed_langs,
+            book_filter.genre,
+        )
+        .await?
         {
             return Ok(Json::<DetailBook>(book));
         }

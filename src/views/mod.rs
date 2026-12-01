@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use axum::{
+    extract::MatchedPath,
     http::{self, Request, StatusCode},
     middleware::{self, Next},
     response::Response,
@@ -138,7 +139,18 @@ pub fn get_router_with_pool(client: PgPool) -> Router {
         .layer(PropagateRequestIdLayer::x_request_id())
         .layer(
             TraceLayer::new_for_http()
-                .make_span_with(trace::DefaultMakeSpan::new().level(Level::INFO))
+                .make_span_with(|request: &Request<axum::body::Body>| {
+                    let route = request
+                        .extensions()
+                        .get::<MatchedPath>()
+                        .map_or("<unmatched>", MatchedPath::as_str);
+                    tracing::info_span!(
+                        "request",
+                        method = %request.method(),
+                        route = route,
+                        version = ?request.version(),
+                    )
+                })
                 .on_response(trace::DefaultOnResponse::new().level(Level::INFO)),
         )
         .layer(SetRequestIdLayer::x_request_id(MakeRequestUuid))
