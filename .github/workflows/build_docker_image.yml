@@ -49,4 +49,4 @@ jobs:
         env:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
           TAG: ${{ github.sha }}
-        run: curl -fsS --retry 3 --max-time 30 -X POST "${WEBHOOK_URL}?BOOK_SERVER_TAG=${TAG}"
+        run: curl -fsS --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 30 --retry-connrefused -X POST "${WEBHOOK_URL}?BOOK_SERVER_TAG=${TAG}"
