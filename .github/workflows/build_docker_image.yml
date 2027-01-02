@@ -45,8 +45,28 @@ jobs:
           context: .
           file: ./docker/build.dockerfile
 
+  # Some runners cannot reach the server at all, so a failed hook is retried on a new runner.
+  Deploy:
+    needs: Build-Docker-Image
+    runs-on: ubuntu-latest
+    permissions: {}
+    outputs:
+      hook: ${{ steps.hook.outcome }}
+    steps:
+      - name: Invoke deployment hook
+        id: hook
+        continue-on-error: true
+        env:
+          WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
+        run: curl -fsS --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 --retry-connrefused -X POST "${WEBHOOK_URL}?BOOK_SERVER_TAG=${GITHUB_SHA}"
+
+  Deploy-Retry:
+    needs: Deploy
+    if: needs.Deploy.outputs.hook == 'failure'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       - name: Invoke deployment hook
         env:
           WEBHOOK_URL: ${{ secrets.WEBHOOK_URL }}
-          TAG: ${{ github.sha }}
-        run: curl -fsS --connect-timeout 10 --max-time 30 --retry 10 --retry-delay 30 --retry-connrefused -X POST "${WEBHOOK_URL}?BOOK_SERVER_TAG=${TAG}"
+        run: curl -fsS --connect-timeout 10 --max-time 30 --retry 3 --retry-delay 5 --retry-connrefused -X POST "${WEBHOOK_URL}?BOOK_SERVER_TAG=${GITHUB_SHA}"
